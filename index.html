@@ -57,7 +57,7 @@ section{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12p
 <div class="nav"><button id="prev" aria-label="دوره‌ی قبل">❯</button><b id="period"></b><button id="next" aria-label="دوره‌ی بعد">❮</button></div>
 <section><div class="donut"><svg id="pie" viewBox="0 0 200 200" role="group" aria-label="سهم دسته‌ها"></svg><div class="mid" aria-live="polite"><div class="mute" id="dname"></div><div class="total" id="total"></div><div class="mute" id="dsub"></div></div></div><div class="hint" id="stats"></div><div id="legend"></div></section>
 <section><h2 id="ctitle"></h2><div class="chart" id="chart"></div><div class="hint" id="pick"></div></section>
-<section><h2 id="ltitle">خرج‌ها</h2><div id="list"></div></section>
+<section><h2 id="ltitle">خرج‌ها</h2><select id="fd" aria-label="انتخاب روز" style="width:100%;margin-bottom:8px"></select><div id="list"></div></section>
 <div class="row"><button id="exp">گرفتن پشتیبان</button><button id="imp">بازیابی پشتیبان</button><input type="file" id="file" accept=".json" hidden></div>
 </main>
 <div id="toast" role="status"><span id="tt"></span><button id="undo">برگرداندن</button></div>
@@ -68,7 +68,7 @@ const MN='فروردین اردیبهشت خرداد تیر مرداد شهری�
 const T={};new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).forEach(p=>T[p.type]=parseInt(p.value))
 const len=(y,m)=>m<7?31:m<12?30:[1,5,9,13,17,22,26,30].includes(y%33)?30:29
 const KEY='chortkeh-v1';let data=[];try{data=JSON.parse(localStorage.getItem(KEY))||[]}catch{}
-let cat=null,mode='m',y=T.year,m=T.month,filter=null,edit=null,backup=null,timer
+let day=0,cat=null,mode='m',y=T.year,m=T.month,filter=null,edit=null,backup=null,timer
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch{toast('ذخیره نشد؛ حافظه‌ی مرورگر در دسترس نیست')}}
 const num=s=>Number(s.replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\D/g,''))
 const words=n=>!n?'مبلغ به تومان':[[1e9,'میلیارد'],[1e6,'میلیون'],[1e3,'هزار'],[1,'']].map(([v,w])=>{const q=Math.floor(n/v)%1000;return q?fa(q)+' '+w:''}).filter(Boolean).join(' و ')+' تومان'
@@ -95,7 +95,7 @@ $('amt').oninput=()=>fill(num($('amt').value))
 function reset(){edit=null;cat=null;$('note').value='';fill(0);$('save').textContent='ثبت خرج';cats()}
 $('save').onclick=()=>{const a=num($('amt').value);if(!a)return toast('مبلغ را وارد کنید');if(cat===null)return toast('یک دسته انتخاب کنید')
  const old=[...data],r={id:edit||Date.now(),a,c:cat,n:$('note').value.trim(),y:+$('y').value,m:+$('m').value,d:+$('d').value}
- data=data.filter(e=>e.id!==r.id).concat(r);store();y=r.y;m=r.m;filter=null;if(edit)setDate(T.year,T.month,T.day);reset();render();toast('ثبت شد',old)}
+ data=data.filter(e=>e.id!==r.id).concat(r);store();y=r.y;m=r.m;filter=null;if(day)day=r.d;if(edit)setDate(T.year,T.month,T.day);reset();render();toast('ثبت شد',old)}
 $('undo').onclick=()=>{data=backup;store();render();$('toast').className=''}
 const inP=(e,yy,mm)=>e.y===yy&&(mode==='y'||e.m===mm)
 function render(){
@@ -112,10 +112,11 @@ function render(){
  $('ctitle').textContent=isM?'خرج هر روز':'خرج هر ماه';$('pick').textContent=max>1?'بیشترین: '+fa(max)+' تومان. برای جزئیات روی ستون بزنید':''
  $('chart').replaceChildren(...groups.map((g,i)=>{const label=isM?fa(i+1)+' '+MN[m-1]:MN[i]
   const parts=C.map((c,k)=>{const s=el('span');s.style.cssText=`height:${sum(g.filter(e=>e.c===k))/max*125}px;background:${c[2]}`;return s})
-  return el('button',{className:'bar',ariaLabel:label+' '+fa(sum(g)),onclick:ev=>{if(!isM){mode='m';m=i+1;return render()}
-   document.querySelectorAll('.bar').forEach(b=>b.classList.toggle('on',b===ev.currentTarget))
-   $('pick').textContent=label+': '+fa(sum(g))+' تومان'+C.map((c,k)=>{const v=sum(g.filter(e=>e.c===k));return v?`، ${c[0]} ${fa(v)}`:''}).join('')}},...parts,el('small',{textContent:isM?(i%5?'':fa(i+1)):MN[i].slice(0,3)}))}))
- const shown=rows.filter(e=>filter===null||e.c===filter).sort((a,b)=>b.m-a.m||b.d-a.d||b.id-a.id)
+  return el('button',{className:'bar'+(isM&&day===i+1?' on':''),ariaLabel:label+' '+fa(sum(g)),onclick:()=>{if(!isM){mode='m';m=i+1;day=0}else day=day===i+1?0:i+1;render()}},...parts,el('small',{textContent:isM?(i%5?'':fa(i+1)):MN[i].slice(0,3)}))}))
+ $('fd').hidden=!isM
+ $('fd').replaceChildren(new Option('همه‌ی روزهای ماه',0),...Array.from({length:len(y,m)},(_,i)=>{const v=sum(rows.filter(e=>e.d===i+1));return new Option(fa(i+1)+' '+MN[m-1]+(v?' · '+fa(v)+' تومان':''),i+1)}));$('fd').value=day
+ if(isM&&day){const g=groups[day-1]||[];$('pick').textContent=fa(day)+' '+MN[m-1]+': '+fa(sum(g))+' تومان'+C.map((c,k)=>{const v=sum(g.filter(e=>e.c===k));return v?`، ${c[0]} ${fa(v)}`:''}).join('')}
+ const shown=rows.filter(e=>(!isM||!day||e.d===day)&&(filter===null||e.c===filter)).sort((a,b)=>b.m-a.m||b.d-a.d||b.id-a.id)
  $('ltitle').textContent=filter===null?'خرج‌ها':'خرج‌های '+C[filter][0]
  $('list').replaceChildren(...(shown.length?shown.map(e=>el('div',{className:'item'},C[e.c][1],
   el('div',{},el('b',{textContent:fa(e.a)+' تومان'}),el('div',{className:'mute',textContent:fa(e.d)+' '+MN[e.m-1]+'، '+(e.n||C[e.c][0])})),
@@ -132,8 +133,9 @@ function donut(rows,total){
  $('total').textContent=fa(pick?pick[1]:total)
  $('dsub').textContent=pick?'تومان، '+pct(pick[1]):'تومان'
  $('legend').replaceChildren(...parts.map(([i,v])=>{const b=color(el('button',{className:'leg'+(filter===i?' on':''),onclick:()=>toggle(i)},el('i'),el('span',{textContent:C[i][0]}),`${fa(v)} · ${pct(v)}`),i);b.setAttribute('aria-pressed',filter===i);return b}))}
-$('mm').onclick=()=>{mode='m';render()};$('my').onclick=()=>{mode='y';render()}
-const step=s=>{if(mode==='y')y+=s;else{m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}}render()}
+$('mm').onclick=()=>{mode='m';day=0;render()};$('my').onclick=()=>{mode='y';day=0;render()}
+$('fd').onchange=()=>{day=+$('fd').value;render()}
+const step=s=>{day=0;if(mode==='y')y+=s;else{m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}}render()}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
 $('exp').onclick=()=>el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})),download:'chortkeh-backup.json'}).click()
 $('imp').onclick=()=>$('file').click()
