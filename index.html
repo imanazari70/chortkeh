@@ -22,6 +22,7 @@ section{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12p
 #amt{width:100%;text-align:center;font-size:34px;font-weight:800;border:0;border-bottom:3px solid var(--teal);border-radius:0;background:none}
 .hint{text-align:center;color:var(--mute);font-size:13px;min-height:22px;margin:4px 0}
 #sug{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:12px}#sug button{font-size:13px;padding:6px 10px;border-radius:99px}
+[hidden]{display:none!important}
 .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.cats button{font-size:12px;padding:8px 2px}.cats b{display:block;font-size:24px}
 .cats [aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
 .row{display:flex;gap:8px;margin-top:8px;align-items:center}.row>*{flex:1}
@@ -49,6 +50,7 @@ section{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12p
 <div class="hint" id="hint">مبلغ به تومان</div>
 <div id="sug" aria-label="مبلغ‌های پیشنهادی"></div>
 <div class="cats" id="cats"></div>
+<div class="row" id="newcat" hidden><input id="cn" maxlength="20" placeholder="نام دسته" aria-label="نام دسته"><input id="ci" maxlength="8" placeholder="ایموجی" aria-label="ایموجی" style="flex:0 0 76px"><button id="cadd">افزودن</button></div>
 <div class="row"><select id="d" aria-label="روز"></select><select id="m" aria-label="ماه"></select><select id="y" aria-label="سال"></select></div>
 <div class="row"><input id="note" placeholder="توضیح (اختیاری)"></div>
 <button class="go" id="save">ثبت خرج</button>
@@ -63,7 +65,12 @@ section{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12p
 <div id="toast" role="status"><span id="tt"></span><button id="undo">برگرداندن</button></div>
 <script type="module">
 const $=id=>document.getElementById(id),fa=n=>Math.round(n).toLocaleString('fa-IR')
-const C=[['ماشین','🚗','#2f6f9f'],['خرید خونه','🛒','#2f855a'],['بچه','🧸','#c25478'],['سفر','✈️','#0e8c99'],['لباس','👕','#7a5ab5'],['قسط','🏦','#b4532a'],['سایر','📦','#6b7b78']]
+const C=[['ماشین','🚗','#2f6f9f'],['خرید خونه','🛒','#2f855a'],['بچه','🧸','#c25478'],['سفر','✈️','#0e8c99'],['لباس','👕','#7a5ab5'],['قسط','🏦','#b4532a'],['سایر','📦','#6b7b78'],['اسنپ','🚕','#3f9b1f']]
+const BASE=C.length,CK='chortkeh-cats',PAL=['#a23e48','#3d5a80','#8a6d1d','#5f4b8b','#1f7a6d','#9c4f96']
+try{C.push(...JSON.parse(localStorage.getItem(CK))||[])}catch{}
+function addCat(name,icon){let i=C.findIndex(c=>c[0]===name)
+ if(i<0){i=C.push([name,icon||'🏷️',PAL[(C.length-BASE)%PAL.length]])-1;try{localStorage.setItem(CK,JSON.stringify(C.slice(BASE)))}catch{toast('دسته ذخیره نشد')}}
+ return i}
 const MN='فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' ')
 const T={};new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date()).forEach(p=>T[p.type]=parseInt(p.value))
 const len=(y,m)=>m<7?31:m<12?30:[1,5,9,13,17,22,26,30].includes(y%33)?30:29
@@ -83,7 +90,10 @@ function setDate(yy,mm,dd){
  $('d').replaceChildren(...Array.from({length:len(yy,mm)},(_,i)=>new Option(fa(i+1),i+1)))
  $('y').value=yy;$('m').value=mm;$('d').value=Math.min(dd,len(yy,mm))}
 $('y').onchange=$('m').onchange=()=>setDate(+$('y').value,+$('m').value,+$('d').value)
-function cats(){$('cats').replaceChildren(...C.map(([n,i],k)=>{const b=color(el('button',{onclick:()=>{cat=k;cats()}},el('b',{textContent:i}),n),k);b.setAttribute('aria-pressed',cat===k);return b}))}
+function cats(){const order=[...C.keys()].sort((a,b)=>(a===6)-(b===6))
+ $('cats').replaceChildren(...order.map(k=>{const b=color(el('button',{onclick:()=>{cat=k;cats()}},el('b',{textContent:C[k][1]}),C[k][0]),k);b.setAttribute('aria-pressed',cat===k);return b}),el('button',{onclick:()=>{$('newcat').hidden=!$('newcat').hidden;$('cn').focus()}},el('b',{textContent:'➕'}),'دسته‌ی جدید'))}
+$('cadd').onclick=()=>{const n=$('cn').value.trim();if(!n)return toast('نام دسته را بنویسید')
+ cat=addCat(n,$('ci').value.trim());$('cn').value=$('ci').value='';$('newcat').hidden=true;cats();render()}
 const fill=n=>{$('amt').value=n?fa(n):'';$('hint').textContent=words(n);suggest()}
 function suggest(){
  const n=num($('amt').value);let list=[]
@@ -137,10 +147,12 @@ $('mm').onclick=()=>{mode='m';day=0;render()};$('my').onclick=()=>{mode='y';day=
 $('fd').onchange=()=>{day=+$('fd').value;render()}
 const step=s=>{day=0;if(mode==='y')y+=s;else{m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}}render()}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
-$('exp').onclick=()=>el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})),download:'chortkeh-backup.json'}).click()
+$('exp').onclick=()=>el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({cats:C.slice(BASE),data})],{type:'application/json'})),download:'chortkeh-backup.json'}).click()
 $('imp').onclick=()=>$('file').click()
-$('file').onchange=async()=>{try{const r=JSON.parse(await $('file').files[0].text());if(!r.every(e=>e.a>0&&C[e.c]&&e.y&&MN[e.m-1]&&e.d))throw 0
- const old=[...data];data=[...new Map([...data,...r].map(e=>[e.id,{...e,n:String(e.n||'')}])).values()];store();render();toast('بازیابی شد',old)}catch{toast('این فایل پشتیبان چرتکه نیست')}$('file').value=''}
+$('file').onchange=async()=>{try{const f=JSON.parse(await $('file').files[0].text()),list=Array.isArray(f)?f:f.data,extra=f.cats||[],all=[...C.slice(0,BASE),...extra]
+ if(!list.every(e=>e.a>0&&all[e.c]&&e.y&&MN[e.m-1]&&e.d))throw 0
+ const map=all.map((c,i)=>i<BASE?i:addCat(String(c[0]),String(c[1]))),old=[...data]
+ data=[...new Map([...data,...list.map(e=>({...e,c:map[e.c],n:String(e.n||'')}))].map(e=>[e.id,e])).values()];store();cats();render();toast('بازیابی شد',old)}catch{toast('این فایل پشتیبان چرتکه نیست')}$('file').value=''}
 setDate(T.year,T.month,T.day);cats();render();suggest()
 if('serviceWorker'in navigator&&!location.hostname.includes('claude'))navigator.serviceWorker.register('/sw.js').catch(()=>{})
 </script>
